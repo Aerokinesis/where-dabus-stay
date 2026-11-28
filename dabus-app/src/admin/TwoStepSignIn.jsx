@@ -52,7 +52,7 @@ export function VerifyCode({ factorId, onError }) {
   return (
     <form className={styles.loginCard} onSubmit={submit}>
       <h1 className={styles.loginTitle}>Enter your code</h1>
-      <p className={styles.loginSub}>Open your authenticator app and enter the code for Where Da Bus admin.</p>
+      <p className={styles.loginSub}>Open your authenticator app and enter the code for Where DaBus Stay Admin.</p>
       <CodeField value={code} onChange={setCode} autoFocus />
       <button type="submit" className={`${styles.primaryBtn} ${styles.fullWidth}`} disabled={busy || code.length !== 6}>
         {busy ? "Checking…" : "Continue"}
