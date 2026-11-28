@@ -59,9 +59,10 @@ export function useNearbyStops(setError, searchRadius = 0.25) {
   const [findingLocation, setFindingLocation] = useState(false);
 
   // `quiet` is the search made while the user is still typing: it keeps the
-  // current list on screen until the new one arrives, a miss just leaves no
-  // list rather than raising an error mid-word, and a failed request changes
-  // nothing. Enter still runs the loud version.
+  // current list on screen until the new one arrives, a miss leaves an empty
+  // list (the search bar says nothing matched) rather than raising an error
+  // mid-word, and a failed request changes nothing. Enter still runs the loud
+  // version.
   // Answers can arrive out of order while typing, so only the latest search
   // (and none at all once the list has been cleared) may set the results.
   const searchSeq = useRef(0);
@@ -85,7 +86,7 @@ export function useNearbyStops(setError, searchRadius = 0.25) {
         // Results replace an earlier "No stops found" left by Enter.
         if (quiet) setError(null);
         setNearbyStops(data.stops);
-      } else if (quiet) setNearbyStops(null);
+      } else if (quiet) setNearbyStops([]);
       else if (data.error) setError(data.error);
       // Shown the same way as an unknown stop number rather than as a quiet
       // "No stops found." under the search bar.
