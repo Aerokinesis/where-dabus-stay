@@ -14,6 +14,14 @@ applyTheme(savedThemeSetting())
 // /admin is the editors' announcements dashboard. Lazy so its Supabase
 // client never lands in the rider-facing bundle. (vercel.json rewrites every
 // path to index.html, so this works without a router.)
+//
+// Supabase's invite and password-reset emails send people back to the Site
+// URL (the home page) with the result in the URL hash. The rider app never
+// uses the hash, so a sign-in hash there means "this is for /admin": move it
+// over before anything reads it.
+if (/(^#|&)(access_token|error_code|error_description)=/.test(window.location.hash)) {
+  window.history.replaceState(null, '', '/admin' + window.location.hash)
+}
 const isAdmin = window.location.pathname.replace(/\/+$/, '') === '/admin'
 
 // The service worker is normally skipped in local dev — its cache-first

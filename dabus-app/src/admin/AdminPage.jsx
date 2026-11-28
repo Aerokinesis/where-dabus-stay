@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { supabase, supabaseConfigured } from "../lib/supabase";
+import { authLink, supabase, supabaseConfigured } from "../lib/supabase";
 import ConfirmDialog from "../components/ConfirmDialog";
 import PostEditor, { BUCKET } from "./PostEditor";
 import PostList from "./PostList";
 import UsersPanel from "./UsersPanel";
 import { SetUpTwoStep, VerifyCode } from "./TwoStepSignIn";
+import { ChoosePassword, ForgotPasswordForm } from "./PasswordScreens";
 import styles from "./AdminPage.module.css";
 import { followTheme, savedThemeSetting } from "../theme";
 
@@ -18,6 +19,7 @@ function LoginForm({ onError }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -26,6 +28,8 @@ function LoginForm({ onError }) {
     setBusy(false);
     if (error) onError(error.message === "Invalid login credentials" ? "That email and password don't match." : error.message);
   };
+
+  if (forgot) return <ForgotPasswordForm onBack={() => setForgot(false)} onError={onError} />;
 
   return (
     <form className={styles.loginCard} onSubmit={submit}>
@@ -49,6 +53,9 @@ function LoginForm({ onError }) {
       <button type="submit" className={`${styles.primaryBtn} ${styles.fullWidth}`} disabled={busy}>
         {busy ? "Signing in…" : "Sign in"}
       </button>
+      <button type="button" className={styles.linkBtn} onClick={() => setForgot(true)}>
+        Forgot password?
+      </button>
     </form>
   );
 }
@@ -71,7 +78,8 @@ export default function AdminPage() {
   const [posts, setPosts] = useState([]);
   const [postsLoading, setPostsLoading] = useState(true);
   const [loadedAt, setLoadedAt] = useState(0);
-  const [error, setError] = useState(null);
+  // An expired / already-used invite or reset link lands here with an error.
+  const [error, setError] = useState(authLink.error);
   const [notice, setNotice] = useState(null);
   // { kind: "trash" | "purge", post } while a confirm dialog is open.
   const [confirm, setConfirm] = useState(null);
@@ -83,17 +91,26 @@ export default function AdminPage() {
   // Two-step sign-in state for this session: null = not checked yet;
   // { status: "ok" } | { status: "verify", factorId } | { status: "setup" }.
   const [twoStep, setTwoStep] = useState(null);
+  // "invite" | "recovery" when the page was opened from that email link: the
+  // person picks a password before anything else.
+  const [choosingPassword, setChoosingPassword] = useState(authLink.type);
 
   useEffect(() => followTheme(savedThemeSetting()), []);
 
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      // Supabase has read the link's hash by now; don't leave tokens or
+      // errors sitting in the address bar or browser history.
+      if (window.location.hash) window.history.replaceState(null, "", window.location.pathname);
+    });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
       if (!s) {
         setProfile(null);
         setTwoStep(null);
+        setChoosingPassword(null);
         setPosts([]);
         setPeople([]);
         setEditing(null);
@@ -240,8 +257,11 @@ export default function AdminPage() {
     );
   }
 
+  // The admin enters their authenticator code before choosing a new password.
   const signedInOk = twoStep?.status === "ok";
-  const canEdit = signedInOk && profile && (profile.role === "editor" || profile.role === "admin");
+  const showChoosePassword = signedInOk && !!choosingPassword;
+  const canEdit =
+    signedInOk && !choosingPassword && profile && (profile.role === "editor" || profile.role === "admin");
 
   return (
     <div className={`${styles.page} ${editing ? styles.pageWide : ""}`}>
@@ -279,7 +299,19 @@ export default function AdminPage() {
 
       {session && twoStep?.status === "setup" && <SetUpTwoStep onError={setError} />}
 
-      {session && profile && signedInOk && !canEdit && (
+      {session && showChoosePassword && (
+        <ChoosePassword
+          mode={choosingPassword}
+          email={session.user.email}
+          onDone={() => {
+            setChoosingPassword(null);
+            setNotice("Password saved");
+          }}
+          onError={setError}
+        />
+      )}
+
+      {session && profile && signedInOk && !choosingPassword && !canEdit && (
         <div className={styles.card}>
           <p>
             You're signed in, but this account doesn't have editor access yet. Ask Alex to enable it for{" "}
