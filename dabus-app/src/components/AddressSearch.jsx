@@ -42,6 +42,9 @@ function AddressSearch({
   const touchStateRef = useRef({ startY: 0, scrolled: false });
 
   const hasMatches = Boolean(nearbyStops && nearbyStops.length > 0);
+  // A search made while typing that matched nothing (an empty list, not
+  // null). A search submitted with Enter reports a miss as an error instead.
+  const noMatches = Boolean(nearbyStops && nearbyStops.length === 0 && query.trim() !== "");
   // Recents only show before any address search has been submitted
   // (nearbyStops is null until searchByAddress runs) and only while the
   // field is empty and focused — typing or a submitted search takes over.
@@ -52,12 +55,12 @@ function AddressSearch({
       recentStops &&
       recentStops.length > 0,
   );
-  const dropdownOpen = hasMatches || showRecent;
+  const dropdownOpen = hasMatches || noMatches || showRecent;
   const previewRecent = showRecent ? recentStops.slice(0, RECENT_PREVIEW_COUNT) : [];
   const hasMoreRecent = showRecent && recentStops.length > previewRecent.length;
 
   useEffect(() => {
-    if (!((hasMatches || showRecent) && containerRef.current)) return;
+    if (!(dropdownOpen && containerRef.current)) return;
 
     const updatePosition = () => {
       const rect = containerRef.current.getBoundingClientRect();
@@ -90,7 +93,7 @@ function AddressSearch({
       window.visualViewport?.removeEventListener("scroll", updatePosition);
       window.removeEventListener("resize", updatePosition);
     };
-  }, [hasMatches, showRecent]);
+  }, [dropdownOpen]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -99,9 +102,9 @@ function AddressSearch({
       if (clickedInsideContainer || clickedInsideResults) return;
       // Real search results get dismissed through the parent's onClear, same
       // as always. The recents dropdown has nothing to clear — a submitted
-      // query — so it just closes locally. (A search that finds nothing shows
-      // the app's error message instead of a dropdown.)
-      if (hasMatches) onClear();
+      // query — so it just closes locally. The "nothing found" note is
+      // dismissed like real results.
+      if (hasMatches || noMatches) onClear();
       else if (showRecent) setFocused(false);
     };
 
@@ -112,7 +115,7 @@ function AddressSearch({
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [dropdownOpen, hasMatches, showRecent, onClear]);
+  }, [dropdownOpen, hasMatches, noMatches, showRecent, onClear]);
 
   // Search-as-you-type: the text is handed to onType once typing pauses.
   // The search is skipped if the field no longer holds that text by then:
@@ -215,6 +218,16 @@ function AddressSearch({
                 <div className="dabus-stop-id">Stop #{stop.stop_id}</div>
               </button>
             ))}
+          </div>,
+          document.body,
+        )}
+
+      {noMatches &&
+        createPortal(
+          <div className="dabus-results" ref={resultsRef} style={portalStyle}>
+            <p className="dabus-results-empty" role="status">
+              No stops or street names found
+            </p>
           </div>,
           document.body,
         )}

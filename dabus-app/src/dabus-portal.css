@@ -51,6 +51,13 @@
   color: var(--accent-text);
   margin-top: 2px;
 }
+.dabus-results-empty {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
 .dabus-results-label {
   padding: 8px 16px 2px;
   font-size: 11px;
