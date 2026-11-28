@@ -1197,3 +1197,44 @@ details.listSection[open] > summary {
   font-weight: 600;
   color: var(--accent-text);
 }
+
+/* ── Two-step sign-in ───────────────────────────────────────────────────── */
+
+/* White behind the QR in both themes so phone cameras can read it. */
+.qr {
+  align-self: center;
+  width: 200px;
+  height: 200px;
+  padding: 8px;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.secret {
+  align-self: center;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+  text-align: center;
+  user-select: all;
+}
+
+.linkBtn {
+  align-self: center;
+  padding: 4px 0;
+  background: none;
+  border: none;
+  color: var(--primary-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.linkBtn:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+}
