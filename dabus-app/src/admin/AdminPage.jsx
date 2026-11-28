@@ -5,6 +5,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import PostEditor, { BUCKET } from "./PostEditor";
 import PostList from "./PostList";
 import UsersPanel from "./UsersPanel";
+import { SetUpTwoStep, VerifyCode } from "./TwoStepSignIn";
 import styles from "./AdminPage.module.css";
 import { followTheme, savedThemeSetting } from "../theme";
 
@@ -62,7 +63,8 @@ function LoginForm({ onError }) {
 // here only decide which buttons to show):
 //   editor  write posts; edit / pin / end posts written by editors
 //   admin   everything, plus Trash (delete / restore / delete forever) and
-//           the Users screen for granting editor access
+//           the Users screen for granting editor access — but only after
+//           two-step sign-in (supabase/0004_admin_two_step.sql)
 export default function AdminPage() {
   const [session, setSession] = useState(undefined); // undefined = still checking
   const [profile, setProfile] = useState(null);
@@ -78,6 +80,9 @@ export default function AdminPage() {
   const [view, setView] = useState("posts"); // "posts" | "users" (admin only)
   // null = list view; { post: null } = new post; { post } = editing that post.
   const [editing, setEditing] = useState(null);
+  // Two-step sign-in state for this session: null = not checked yet;
+  // { status: "ok" } | { status: "verify", factorId } | { status: "setup" }.
+  const [twoStep, setTwoStep] = useState(null);
 
   useEffect(() => followTheme(savedThemeSetting()), []);
 
@@ -88,6 +93,7 @@ export default function AdminPage() {
       setSession(s);
       if (!s) {
         setProfile(null);
+        setTwoStep(null);
         setPosts([]);
         setPeople([]);
         setEditing(null);
@@ -124,7 +130,24 @@ export default function AdminPage() {
     (async () => {
       const { data } = await supabase.from("profiles").select("role, email").eq("id", session.user.id).single();
       if (cancelled) return;
-      setProfile(data || { role: "viewer" });
+      const prof = data || { role: "viewer" };
+      setProfile(prof);
+
+      // The admin account works only after an authenticator code. Supabase
+      // sends a new session once a code is accepted, which re-runs this.
+      if (prof.role === "admin") {
+        const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (cancelled) return;
+        if (aal?.currentLevel !== "aal2") {
+          const { data: factors, error: err } = await supabase.auth.mfa.listFactors();
+          if (cancelled) return;
+          if (err) return setError(err.message);
+          const app = factors?.totp?.[0];
+          setTwoStep(app ? { status: "verify", factorId: app.id } : { status: "setup" });
+          return;
+        }
+      }
+      setTwoStep({ status: "ok" });
       loadPosts();
       loadPeople();
     })();
@@ -217,7 +240,8 @@ export default function AdminPage() {
     );
   }
 
-  const canEdit = profile && (profile.role === "editor" || profile.role === "admin");
+  const signedInOk = twoStep?.status === "ok";
+  const canEdit = signedInOk && profile && (profile.role === "editor" || profile.role === "admin");
 
   return (
     <div className={`${styles.page} ${editing ? styles.pageWide : ""}`}>
@@ -249,7 +273,13 @@ export default function AdminPage() {
 
       {session === null && <LoginForm onError={setError} />}
 
-      {session && profile && !canEdit && (
+      {session && !twoStep && <p className={styles.empty}>Loading…</p>}
+
+      {session && twoStep?.status === "verify" && <VerifyCode factorId={twoStep.factorId} onError={setError} />}
+
+      {session && twoStep?.status === "setup" && <SetUpTwoStep onError={setError} />}
+
+      {session && profile && signedInOk && !canEdit && (
         <div className={styles.card}>
           <p>
             You're signed in, but this account doesn't have editor access yet. Ask Alex to enable it for{" "}
