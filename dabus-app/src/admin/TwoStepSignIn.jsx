@@ -82,6 +82,9 @@ export function SetUpTwoStep({ onError }) {
       }
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: "totp",
+        // The name shown in the authenticator app. Without it Supabase uses
+        // the project's Site URL, which reads as "localhost:3000" by default.
+        issuer: "WhereDaBusStay Admin",
         friendlyName: `Admin ${new Date().toISOString().slice(0, 16).replace("T", " ")}`,
       });
       if (error) return onError(`Couldn't start setup: ${error.message}`);
