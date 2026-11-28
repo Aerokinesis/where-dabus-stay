@@ -392,6 +392,18 @@ function App() {
     if (contentRef.current) contentRef.current.scrollTop = content;
   }, [newsFeedVisible]);
 
+  // A different stop's arrivals start at the top of the list, however the
+  // stop was opened (Enter, a search result, a recent stop, the map, Back).
+  // Keyed on the id so a refresh of the same stop keeps its place, and
+  // skipped when the stop closes so the News feed can restore its own scroll.
+  const currentStopId = currentStop?.id;
+  useLayoutEffect(() => {
+    if (currentStopId == null) return;
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+    window.scrollTo(0, 0);
+  }, [currentStopId]);
+
   const handleFetchArrivals = async (stopId, tab) => {
     clearBusTracking();
     setTrackingView(false);
@@ -504,21 +516,12 @@ function App() {
     }
   };
 
-  // A stop search submitted with Enter starts from the top of the page, so
-  // the results (or the stop it opens) aren't left scrolled out of view.
-  const scrollToTop = () => {
-    if (mainRef.current) mainRef.current.scrollTop = 0;
-    if (contentRef.current) contentRef.current.scrollTop = 0;
-    window.scrollTo(0, 0);
-  };
-
   // Stop-number-or-street search submit (mobile top bar + desktop sidebar
   // share this). Digits go straight to that stop's arrivals; anything else
   // searches stop names and shows a dropdown via stopSearchProps below.
   const submitStopSearch = () => {
     const q = stopSearchQuery.trim();
     if (!q) return;
-    scrollToTop();
     if (/^\d+$/.test(q)) {
       if (q === String(currentStop?.id)) return;
       if (currentStop) setNearbyStopStack((s) => [...s, currentStop.id]);
@@ -565,7 +568,6 @@ function App() {
   const searchAsTyped = (q) => searchByAddress(q, { quiet: true });
 
   const handleSearch = () => {
-    if (searchQuery.trim()) scrollToTop();
     const target = tabForSearchResults();
     if (target !== activeTab) setActiveTab(target);
 
