@@ -60,12 +60,6 @@
   font-weight: 700;
 }
 
-.toggle {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--primary-text);
-}
-
 .body {
   min-height: 0;
   overflow-y: auto;

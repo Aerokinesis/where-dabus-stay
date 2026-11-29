@@ -62,12 +62,7 @@ function NearbyStopsSheet({
       >
         <span className={styles.handle} aria-hidden="true" />
         <span className={styles.headerText}>
-          <span className={styles.title}>Nearby bus stops</span>
-          {canExpand && (
-            <span className={styles.toggle}>
-              {expanded ? "Show less" : `See all ${total}`}
-            </span>
-          )}
+          <span className={styles.title}>Stops near you</span>
         </span>
       </button>
       <div className={styles.body}>

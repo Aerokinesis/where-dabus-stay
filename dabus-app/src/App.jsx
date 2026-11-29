@@ -1076,7 +1076,7 @@ function App() {
           {/* Nearby stops list — desktop only (mobile shows them in the map's sheet) */}
           {!isMobile && nearbyListVisible && (
             <section className={styles.desktopNearby} aria-label="Nearby stops">
-              <h2 className={styles.nearbyHeading}>Nearby bus stops</h2>
+              <h2 className={styles.nearbyHeading}>Stops near you</h2>
               {nearbyStopsMap?.length > 0 ? (
                 <NearbyStopsList
                   stops={nearbyStopsMap.slice(0, EXPANDED_COUNT)}
