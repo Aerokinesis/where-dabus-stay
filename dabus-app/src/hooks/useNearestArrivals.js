@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { API_BASE } from "../constants";
 
-// How many of the closest stops the Nearby map's sheet lists: collapsed, and
-// expanded. The expanded cap keeps the 30 s refresh to a handful of requests.
+// How many of the closest stops get a next-bus lookup: the mobile sheet
+// collapsed, and expanded (also the desktop Home list). The cap keeps the 30 s
+// refresh to a handful of requests to TheBus.
 export const NEAREST_COUNT = 2;
 export const EXPANDED_COUNT = 10;
 const REFRESH_MS = 30 * 1000;

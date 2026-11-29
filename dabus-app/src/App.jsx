@@ -6,6 +6,7 @@ import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
 import NearbyStopsMap from "./components/NearbyStopsMap";
+import NearbyStopsList from "./components/NearbyStopsList";
 import AddressSearch from "./components/AddressSearch";
 import ArrivalsList from "./components/ArrivalsList";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -740,18 +741,17 @@ function App() {
 
   // ─────────────────────────────────────────────────────────────────────────
 
-  // Next bus at the closest stops, listed in a sheet along the bottom of the
-  // Nearby map: two while it's collapsed, more once it's expanded. Fetched
-  // only while that map is on screen. One state for both maps (mobile and
-  // desktop) so resizing across the breakpoint keeps the sheet as it was.
-  const nearbyMapVisible = isMobile
-    ? activeTab === "nearby" && (!arrivals || arrivalsTab !== "nearby") && !trackingView
-    : !(trackingView && busLocation) && !(activeTab === "routes" && selectedRoute);
+  // Next bus at the closest stops. Mobile lists them in a sheet along the
+  // bottom of the Nearby map: two while it's collapsed, up to 10 once it's
+  // expanded. Desktop lists the closest 10 in the Home panel beside the
+  // map. Fetched only while that list is on screen.
+  const nearbyListVisible =
+    activeTab === "nearby" && (!arrivals || arrivalsTab !== "nearby") && !(isMobile && trackingView);
   const [nearbySheetExpanded, setNearbySheetExpanded] = useState(false);
   const nearestArrivals = useNearestArrivals(
     nearbyStopsMap,
-    nearbyMapVisible,
-    nearbySheetExpanded ? EXPANDED_COUNT : NEAREST_COUNT,
+    nearbyListVisible,
+    !isMobile || nearbySheetExpanded ? EXPANDED_COUNT : NEAREST_COUNT,
   );
 
   const tabContent = (
@@ -1069,6 +1069,26 @@ function App() {
             </div>
           )}
 
+          {/* Nearby stops list — desktop only (mobile shows them in the map's sheet) */}
+          {!isMobile && nearbyListVisible && (
+            <section className={styles.desktopNearby} aria-label="Nearby stops">
+              <h2 className={styles.nearbyHeading}>Nearby bus stops</h2>
+              {nearbyStopsMap?.length > 0 ? (
+                <NearbyStopsList
+                  stops={nearbyStopsMap.slice(0, EXPANDED_COUNT)}
+                  arrivals={nearestArrivals}
+                  onSelectStop={(stopId) => handleFetchArrivals(stopId, "nearby")}
+                />
+              ) : userLocation && Array.isArray(nearbyStopsMap) ? (
+                <p className={styles.desktopNearbyEmpty}>
+                  No stops within walking distance. Try a bigger search radius in Settings.
+                </p>
+              ) : findingLocation ? (
+                <p className={styles.desktopNearbyEmpty}>Finding your location…</p>
+              ) : null}
+            </section>
+          )}
+
           <Suspense fallback={null}>{tabContent}</Suspense>
         </div>
       </main>
@@ -1125,9 +1145,6 @@ function App() {
               onMapMove={setMapCenter}
               fullHeight
               searchRadius={settings.searchRadius}
-              nearestArrivals={nearestArrivals}
-              sheetExpanded={nearbySheetExpanded}
-              onSheetExpandedChange={setNearbySheetExpanded}
             />
           )}
           </Suspense>
