@@ -16,6 +16,15 @@ dotenv.config()
 
 const app = express()
 
+// Railway puts one proxy (its edge) in front of the app, so the socket address
+// is the proxy's, and it changes from request to request. Trusting that one
+// hop makes req.ip the visitor's address from the X-Forwarded-For header the
+// edge adds, so the rate limits below count per visitor. Without it every
+// request looked new and the limits never applied. Only the hop nearest the
+// app is trusted: a visitor can put any address in their own X-Forwarded-For,
+// but the edge appends the real one after it, and that's the one used.
+app.set("trust proxy", 1)
+
 // Security headers
 app.use(helmet())
 
