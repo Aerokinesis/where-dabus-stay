@@ -134,17 +134,24 @@ const normalizeQuery = (query) => {
     return q
 }
 
-// Arrivals endpoint
-app.get("/api/arrivals", async (req, res) => {
-    const stop = req.query.stop
-    if (!/^\d+$/.test(stop || "")) {
-        return res.status(400).json({ error: "Invalid stop number" })
-    }
-    const apiKey = process.env.THEBUS_API_KEY
+// TheBus arrivals for one stop, cached briefly and shared by everyone asking
+// about that stop (the open stop, the Nearby list, other riders nearby), so
+// the app's 30 s refreshes don't each become a TheBus request. Lookups already
+// in flight are joined rather than repeated. Failures aren't cached.
+const ARRIVALS_CACHE_MS = 15 * 1000
+const arrivalsCache = new Map() // stop number -> { at, promise }
+
+class TheBusRefused extends Error {}
+
+function getArrivals(stop) {
+    const now = Date.now()
+    const cached = arrivalsCache.get(stop)
+    if (cached && now - cached.at < ARRIVALS_CACHE_MS) return cached.promise
+
     const url = new URL("http://api.thebus.org/arrivalsJSON/")
-    url.searchParams.set("key", apiKey)
+    url.searchParams.set("key", process.env.THEBUS_API_KEY)
     url.searchParams.set("stop", stop)
-    try {
+    const promise = (async () => {
         const response = await fetch(url.toString(), { signal: AbortSignal.timeout(5000) })
         const data = await response.json()
         // TheBus refuses a request (e.g. "Invalid or unspecified API key") with
@@ -154,12 +161,62 @@ app.get("/api/arrivals", async (req, res) => {
         // not an error here: TheBus just returns an empty list for it.)
         if (data.errorMessage) {
             console.error(`TheBus arrivals error for stop ${stop}: ${data.errorMessage}`)
+            throw new TheBusRefused(data.errorMessage)
+        }
+        return data
+    })()
+    promise.catch(() => {
+        if (arrivalsCache.get(stop)?.promise === promise) arrivalsCache.delete(stop)
+    })
+
+    // Drop expired entries now and then so the map can't grow without bound.
+    if (arrivalsCache.size > 2000) {
+        for (const [key, entry] of arrivalsCache) {
+            if (now - entry.at >= ARRIVALS_CACHE_MS) arrivalsCache.delete(key)
+        }
+    }
+    arrivalsCache.set(stop, { at: now, promise })
+    return promise
+}
+
+// Arrivals endpoint
+app.get("/api/arrivals", async (req, res) => {
+    const stop = req.query.stop
+    if (!/^\d+$/.test(stop || "")) {
+        return res.status(400).json({ error: "Invalid stop number" })
+    }
+    try {
+        res.json(await getArrivals(stop))
+    } catch (err) {
+        if (err instanceof TheBusRefused) {
             return res.status(502).json({ error: "Arrival times are unavailable right now" })
         }
-        res.json(data)
-    } catch {
         res.status(500).json({ error: "Failed to fetch arrivals" })
     }
+})
+
+// Arrivals for several stops in one request, for the Nearby stops list: one
+// request against the rate limit per refresh instead of one per stop.
+// ?stops=844,767,... (up to 10). Answers { stops: { "844": { arrivals } } },
+// with { error } in place of arrivals for a stop whose lookup failed.
+const BATCH_MAX_STOPS = 10
+
+app.get("/api/arrivals/batch", async (req, res) => {
+    const stops = [...new Set(String(req.query.stops || "").split(",").filter(Boolean))]
+    if (stops.length === 0 || stops.length > BATCH_MAX_STOPS || !stops.every((s) => /^\d+$/.test(s))) {
+        return res.status(400).json({ error: `Give 1 to ${BATCH_MAX_STOPS} stop numbers` })
+    }
+    const entries = await Promise.all(
+        stops.map(async (stop) => {
+            try {
+                const data = await getArrivals(stop)
+                return [stop, { arrivals: data.arrivals || [] }]
+            } catch {
+                return [stop, { error: "Arrival times are unavailable right now" }]
+            }
+        }),
+    )
+    res.json({ stops: Object.fromEntries(entries) })
 })
 
 // Live status for one bus from TheBus's vehicle API, for the tracking view's

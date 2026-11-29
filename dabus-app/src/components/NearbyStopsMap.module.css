@@ -1,9 +1,16 @@
+/* Mobile: fills the Home tab edge to edge, but never shorter than it used
+   to be. */
 .mapWrapper {
-  margin-top: 12px;
-  height: 380px;
-  border-radius: var(--radius);
+  flex: 1;
+  min-height: 380px;
   overflow: hidden;
-  border: 1px solid var(--border);
+}
+
+/* The wrapper's height comes from flex, which a percentage height can't
+   follow, so the map is pinned to its edges instead. */
+.mapWrapper > :global(.leaflet-container) {
+  position: absolute;
+  inset: 0;
 }
 
 /* Desktop: fills the entire right panel */
@@ -53,14 +60,54 @@
   position: relative;
 }
 
-.fabStack {
+/* Map buttons stacked over the nearby-stops sheet, which is docked to the
+   bottom edge. Spans the full map height so the sheet can size itself as a
+   share of it; only the controls themselves take taps, so the map can still
+   be panned around them. */
+.bottomOverlay {
   position: absolute;
-  bottom: 24px;
-  right: 24px;
+  inset: 0;
   z-index: 1000;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.fabStack {
+  align-self: flex-end;
+  margin-right: 24px;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
+  pointer-events: auto;
+}
+
+/* An app message (location denied, stop not found) shown on the map, above
+   its buttons, since on phones the map leaves no room under it. */
+.message {
+  pointer-events: auto;
+  margin: 0 16px;
+  padding: 10px 14px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* Nothing under the buttons when there's no sheet: keep their old spacing. */
+.fabStack:last-child {
+  margin-bottom: 24px;
+}
+
+/* Wider desktop panel: dock the sheet bottom-left at a list-like width. */
+.mapWrapperFull .bottomOverlay > section {
+  width: min(420px, 100% - 32px);
+  margin-left: 16px;
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }

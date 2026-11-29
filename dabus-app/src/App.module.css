@@ -238,8 +238,13 @@
   }
 }
 
+/* The Nearby map fills the whole tab, edge to edge: it reaches past .main's
+   16px padding on every side. */
 .mobileMapOnly {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  margin: -16px;
+  min-height: calc(100% + 32px);
 }
 
 @media (min-width: 640px) {
@@ -253,6 +258,19 @@
   font-size: 20px;
   font-weight: 700;
   color: var(--text);
+}
+
+/* Desktop Home panel: every nearby stop, listed beside the map */
+.desktopNearby {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.desktopNearbyEmpty {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--text-muted);
 }
 
 /* Tracking / route-map overlay header label */
