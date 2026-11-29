@@ -1045,7 +1045,7 @@ function App() {
           {/* Nearby map — mobile only (desktop uses mapPanel) */}
           {activeTab === "nearby" && (!arrivals || arrivalsTab !== "nearby") && (
             <div className={styles.mobileMapOnly}>
-              <h2 className={styles.nearbyHeading}>Nearby bus stops</h2>
+              {/* Titled by the stops sheet on the map, so no heading here */}
               <NearbyStopsMap
                 userLocation={userLocation}
                 nearbyStopsMap={nearbyStopsMap}

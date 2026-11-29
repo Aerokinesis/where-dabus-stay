@@ -1,7 +1,5 @@
-/* Mobile: fills the space left under the heading, but never shorter than it
-   used to be. */
+/* Mobile: fills the Home tab, but never shorter than it used to be. */
 .mapWrapper {
-  margin-top: 12px;
   flex: 1;
   min-height: 380px;
   border-radius: var(--radius);

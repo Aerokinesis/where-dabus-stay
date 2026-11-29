@@ -1,6 +1,6 @@
 import L from "leaflet";
 import styles from "./NearbyStopsMap.module.css";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -11,7 +11,6 @@ import {
   useMapEvents,
   AttributionControl,
 } from "react-leaflet";
-import MapRecenterControl from "./MapRecenterControl";
 import MapFab from "./MapFab";
 import NearbyStopsSheet from "./NearbyStopsSheet";
 import { NEAREST_COUNT, EXPANDED_COUNT } from "../hooks/useNearestArrivals";
@@ -49,22 +48,76 @@ function MapMoveTracker({ onMapMove }) {
 // Flies to each new location fix flagged `recenter` that arrives while the map
 // is mounted (app open, refresh button, resume). The fix the map mounted with
 // is skipped, as are background re-fixes, so the user's panning is kept.
-function FollowLocation({ location }) {
+// The map centre that puts `target` in the middle of the part of the map not
+// covered by the stops sheet (`inset` px tall along the bottom edge).
+function centerAbove(map, target, zoom, inset) {
+  if (!inset) return target;
+  const point = map.project(target, zoom).add([0, inset / 2]);
+  return map.unproject(point, zoom);
+}
+
+function FollowLocation({ location, getInset, followingRef }) {
   const map = useMap();
   const lastLocation = useRef(location);
 
   useEffect(() => {
     if (location?.recenter && location !== lastLocation.current) {
-      const target = [location.lat, location.lon];
       const zoom = Math.max(map.getZoom(), 15);
       // Only one of the mobile/desktop maps is visible; flyTo on the hidden,
       // zero-size one throws (NaN LatLng), so just jump it there.
       const { x, y } = map.getSize();
-      if (x > 0 && y > 0) map.flyTo(target, zoom, { duration: 0.6 });
-      else map.setView(target, zoom, { animate: false });
+      if (x > 0 && y > 0) {
+        const target = centerAbove(map, L.latLng(location.lat, location.lon), zoom, getInset());
+        map.flyTo(target, zoom, { duration: 0.6 });
+      } else map.setView([location.lat, location.lon], zoom, { animate: false });
+      followingRef.current = true;
     }
     lastLocation.current = location;
-  }, [location, map]);
+  }, [location, map, getInset, followingRef]);
+
+  return null;
+}
+
+// The recenter button: flies back to the user, clear of the stops sheet.
+function RecenterOnTrigger({ trigger, location, getInset, followingRef }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (trigger === 0 || !location) return;
+    const zoom = Math.max(map.getZoom(), 15);
+    const target = centerAbove(map, L.latLng(location.lat, location.lon), zoom, getInset());
+    map.flyTo(target, zoom, { duration: 0.6 });
+    followingRef.current = true;
+    // Only the button press should move the map, not a new location fix.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trigger]);
+
+  return null;
+}
+
+// The first location fix usually lands before the stops sheet exists, so the
+// map centres on the user before there's anything to make room for. When the
+// sheet first appears, re-aim above it, unless the user has dragged the map
+// since it last centred on them.
+function ClearSheetOnAppear({ inset, location, followingRef }) {
+  const map = useMap();
+
+  useMapEvents({
+    dragstart: () => {
+      followingRef.current = false;
+    },
+  });
+
+  useEffect(() => {
+    if (!inset || !location || !followingRef.current) return;
+    const { x, y } = map.getSize();
+    if (!x || !y) return;
+    const zoom = map.getZoom();
+    const target = centerAbove(map, L.latLng(location.lat, location.lon), zoom, inset);
+    map.flyTo(target, zoom, { duration: 0.4 });
+    // Only when the sheet first appears, not on every new fix.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inset]);
 
   return null;
 }
@@ -88,6 +141,28 @@ function NearbyStopsMap({
   onSheetExpandedChange,
 }) {
   const [recenterTrigger, setRecenterTrigger] = useState(0);
+  // Height of the stops sheet over the bottom of the map, read when the map
+  // recenters so the user lands in the middle of what's still visible.
+  const showSheet = !!(nearestArrivals && userLocation && nearbyStopsMap?.length > 0);
+  const overlayRef = useRef(null);
+  const getSheetInset = useCallback(
+    () => overlayRef.current?.querySelector("section")?.offsetHeight ?? 0,
+    [],
+  );
+  // Whether the map is still centred on the user (no drag since it last
+  // flew to them).
+  const followingRef = useRef(false);
+  // The sheet's height when it first appears (0 while there's none).
+  const [firstSheetHeight, setFirstSheetHeight] = useState(0);
+  useEffect(() => {
+    if (!showSheet) return;
+    const frame = requestAnimationFrame(() => setFirstSheetHeight(getSheetInset()));
+    return () => {
+      cancelAnimationFrame(frame);
+      // Sheet gone: the next one to appear is "first" again.
+      setFirstSheetHeight(0);
+    };
+  }, [showSheet, getSheetInset]);
 
   useEffect(() => {
     if (onMount) onMount();
@@ -114,7 +189,7 @@ function NearbyStopsMap({
         {/* Top right, since the stops sheet covers the bottom edge */}
         <AttributionControl position="topright" />
         <MapMoveTracker onMapMove={onMapMove} />
-        <FollowLocation location={userLocation} />
+        <FollowLocation location={userLocation} getInset={getSheetInset} followingRef={followingRef} />
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -173,9 +248,12 @@ function NearbyStopsMap({
               </Popup>
             </Marker>
           ))}
-        <MapRecenterControl
+        <ClearSheetOnAppear inset={firstSheetHeight} location={userLocation} followingRef={followingRef} />
+        <RecenterOnTrigger
           trigger={recenterTrigger}
-          center={userLocation ? [userLocation.lat, userLocation.lon] : null}
+          location={userLocation}
+          getInset={getSheetInset}
+          followingRef={followingRef}
         />
       </MapContainer>
 
@@ -218,7 +296,7 @@ function NearbyStopsMap({
         </div>
       )}
 
-      <div className={styles.bottomOverlay}>
+      <div className={styles.bottomOverlay} ref={overlayRef}>
       <div className={styles.fabStack}>
         {onRefreshLocation && (
           <MapFab
@@ -270,7 +348,7 @@ function NearbyStopsMap({
         )}
       </div>
 
-      {nearestArrivals && userLocation && nearbyStopsMap?.length > 0 && (
+      {showSheet && (
         <NearbyStopsSheet
           stops={nearbyStopsMap}
           arrivals={nearestArrivals}

@@ -17,8 +17,8 @@ function minutesLabel(bus) {
   return `${Math.floor(diff / 60)} hr${mins ? ` ${mins} min` : ""}`;
 }
 
-// One stop: name and walk time on the left, the next bus due there on the
-// right. Tapping opens the stop's arrivals.
+// One stop as a card: name and walk time on top, the next bus due there
+// underneath. Tapping opens the stop's arrivals.
 function StopRow({ stop, result, onSelectStop }) {
   const walk = Math.max(1, Math.round(stop.distance * WALK_MIN_PER_MILE));
   const bus = result?.bus;
@@ -26,28 +26,24 @@ function StopRow({ stop, result, onSelectStop }) {
   return (
     <li>
       <button type="button" className={styles.row} onClick={() => onSelectStop(stop.stop_id)}>
-        <span className={styles.stop}>
+        <span className={styles.top}>
           <span className={styles.name}>{titleCase(stop.stop_name)}</span>
-          <span className={styles.muted}>
-            ~{walk} min walk · #{stop.stop_id}
-          </span>
+          <span className={styles.walk}>~{walk} min walk</span>
         </span>
         {!result || result.status === "loading" ? (
-          <span className={styles.muted}>Checking…</span>
+          <span className={styles.muted}>Checking for buses…</span>
         ) : result.status === "error" ? (
-          <span className={styles.muted}>Unavailable</span>
+          <span className={styles.muted}>Arrival times unavailable</span>
         ) : !bus ? (
-          <span className={styles.muted}>No buses</span>
+          <span className={styles.muted}>No upcoming buses</span>
         ) : (
           <span className={styles.bus}>
-            <span className={styles.busTop}>
-              <span className={styles.route}>{bus.route}</span>
-              <span
-                className={`${styles.time} ${live ? styles.timeLive : ""}`}
-                title={live ? "Live GPS estimate" : "Scheduled time"}
-              >
-                {minutesLabel(bus)}
-              </span>
+            <span className={styles.route}>{bus.route}</span>
+            <span
+              className={`${styles.time} ${live ? styles.timeLive : ""}`}
+              title={live ? "Live GPS estimate" : "Scheduled time"}
+            >
+              {minutesLabel(bus)}
             </span>
             <span className={styles.headsign}>to {titleCase(bus.headsign)}</span>
           </span>
