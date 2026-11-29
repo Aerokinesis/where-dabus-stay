@@ -39,7 +39,7 @@
 
 .top {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
@@ -54,14 +54,16 @@
   overflow-wrap: anywhere;
 }
 
-.walk {
-  flex-shrink: 0;
+/* Stop number, direction and walk time */
+.details {
   font-size: 12px;
   color: var(--text-muted);
 }
 
-/* Same height as the bus line, so a card doesn't grow when its time loads */
+/* Same height as the bus badge, so a card doesn't change size when its time
+   loads */
 .muted {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   min-height: 22px;
@@ -70,15 +72,14 @@
 }
 
 .bus {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  min-height: 22px;
   gap: 8px;
-  min-width: 0;
+  min-height: 22px;
 }
 
 .route {
-  flex-shrink: 0;
   background: var(--primary);
   color: #fff;
   font-size: 12px;
@@ -88,7 +89,6 @@
 }
 
 .time {
-  flex-shrink: 0;
   font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
@@ -96,13 +96,4 @@
 
 .timeLive {
   color: var(--live-text);
-}
-
-.headsign {
-  min-width: 0;
-  font-size: 13px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }

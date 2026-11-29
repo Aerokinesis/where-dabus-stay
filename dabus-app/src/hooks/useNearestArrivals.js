@@ -27,9 +27,26 @@ function nextBus(arrivals, now) {
   return null;
 }
 
+// Which way the stop's upcoming buses travel, e.g. ["Eastbound"] or
+// ["Eastbound", "Westbound"]. TheBus only labels direction per bus, and some
+// stops are served both ways (a route's two ends, or two routes heading
+// apart), so the stop gets every direction its buses show. Empty when no bus
+// is due. Uses the same buses nextBus would consider.
+function stopDirections(arrivals, now) {
+  const directions = new Set();
+  for (const bus of arrivals || []) {
+    if (bus.canceled === "1" && bus.estimated !== "1") continue;
+    const due = busDueMs(bus);
+    if (due === null || due < now - 60 * 1000) continue;
+    if (bus.direction) directions.add(bus.direction);
+  }
+  return [...directions].sort();
+}
+
 // Next bus at each of the closest `count` stops in `stops` (already sorted
 // nearest first), refreshed every 30 s while `enabled`. Keyed by stop id:
-// { status: "ok" | "error", bus }; a stop not fetched yet has no entry.
+// { status: "ok" | "error", bus, directions }; a stop not fetched yet has no
+// entry.
 export function useNearestArrivals(stops, enabled, count = NEAREST_COUNT) {
   const ids = (stops || []).slice(0, count).map((s) => s.stop_id);
   const key = ids.join(",");
@@ -55,7 +72,13 @@ export function useNearestArrivals(stops, enabled, count = NEAREST_COUNT) {
         const stop = byStop[id];
         return [
           id,
-          stop && !stop.error ? { status: "ok", bus: nextBus(stop.arrivals, now) } : { status: "error" },
+          stop && !stop.error
+            ? {
+                status: "ok",
+                bus: nextBus(stop.arrivals, now),
+                directions: stopDirections(stop.arrivals, now),
+              }
+            : { status: "error" },
         ];
       });
       if (cancelled) return;

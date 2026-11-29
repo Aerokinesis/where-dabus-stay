@@ -238,11 +238,13 @@
   }
 }
 
-/* Heading over a map that takes the rest of the tab's height */
+/* The Nearby map fills the whole tab, edge to edge: it reaches past .main's
+   16px padding on every side. */
 .mobileMapOnly {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  margin: -16px;
+  min-height: calc(100% + 32px);
 }
 
 @media (min-width: 640px) {

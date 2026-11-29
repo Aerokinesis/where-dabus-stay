@@ -745,6 +745,8 @@ function App() {
   // bottom of the Nearby map: two while it's collapsed, up to 10 once it's
   // expanded. Desktop lists the closest 10 in the Home panel beside the
   // map. Fetched only while that list is on screen.
+  const mobileNearbyMapShown =
+    isMobile && activeTab === "nearby" && (!arrivals || arrivalsTab !== "nearby");
   const nearbyListVisible =
     activeTab === "nearby" && (!arrivals || arrivalsTab !== "nearby") && !(isMobile && trackingView);
   const [nearbySheetExpanded, setNearbySheetExpanded] = useState(false);
@@ -833,7 +835,8 @@ function App() {
         ))}
 
       {loading && <p>Loading arrivals...</p>}
-      {error && <p role="alert">{error}</p>}
+      {/* On phones the Nearby map fills the tab, so it shows the message itself */}
+      {error && !mobileNearbyMapShown && <p role="alert">{error}</p>}
       <PullToRefreshIndicator isPulling={isPulling} pullDistance={pullDistance} triggered={triggered} />
 
       {/* Install prompt. Held back while the user is deeper in the app (map
@@ -1063,6 +1066,7 @@ function App() {
                 needsLocationTap={needsLocationTap}
                 onLocateTap={locateOnTap}
                 nearestArrivals={nearestArrivals}
+                message={error}
                 sheetExpanded={nearbySheetExpanded}
                 onSheetExpandedChange={setNearbySheetExpanded}
               />

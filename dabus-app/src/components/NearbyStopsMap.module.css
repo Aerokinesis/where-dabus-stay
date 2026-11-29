@@ -1,10 +1,9 @@
-/* Mobile: fills the Home tab, but never shorter than it used to be. */
+/* Mobile: fills the Home tab edge to edge, but never shorter than it used
+   to be. */
 .mapWrapper {
   flex: 1;
   min-height: 380px;
-  border-radius: var(--radius);
   overflow: hidden;
-  border: 1px solid var(--border);
 }
 
 /* The wrapper's height comes from flex, which a percentage height can't
@@ -83,6 +82,21 @@
   flex-direction: column;
   gap: 10px;
   pointer-events: auto;
+}
+
+/* An app message (location denied, stop not found) shown on the map, above
+   its buttons, since on phones the map leaves no room under it. */
+.message {
+  pointer-events: auto;
+  margin: 0 16px;
+  padding: 10px 14px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 /* Nothing under the buttons when there's no sheet: keep their old spacing. */

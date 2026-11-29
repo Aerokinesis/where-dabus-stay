@@ -137,6 +137,7 @@ function NearbyStopsMap({
   needsLocationTap = false,
   onLocateTap,
   nearestArrivals,
+  message,
   sheetExpanded = false,
   onSheetExpandedChange,
 }) {
@@ -297,6 +298,11 @@ function NearbyStopsMap({
       )}
 
       <div className={styles.bottomOverlay} ref={overlayRef}>
+      {message && (
+        <p className={styles.message} role="alert">
+          {message}
+        </p>
+      )}
       <div className={styles.fabStack}>
         {onRefreshLocation && (
           <MapFab
