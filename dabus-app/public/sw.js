@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'dabus-shell-v4'
+const SHELL_CACHE = 'dabus-shell-v5'
 const STOPS_CACHE = 'dabus-stops-v1'
 
 // Pre-cached on install. index.html MUST be here: it's the offline fallback
