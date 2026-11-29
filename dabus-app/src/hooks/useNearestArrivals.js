@@ -40,19 +40,24 @@ export function useNearestArrivals(stops, enabled, count = NEAREST_COUNT) {
     const stopIds = key.split(",");
     let cancelled = false;
 
+    // One request for every stop (the server caps a batch at EXPANDED_COUNT),
+    // so a refresh costs one request against the API's rate limit, not ten.
     const load = async () => {
-      const entries = await Promise.all(
-        stopIds.map(async (id) => {
-          try {
-            const res = await fetch(`${API_BASE}/api/arrivals?stop=${id}`);
-            if (!res.ok) return [id, { status: "error" }];
-            const data = await res.json();
-            return [id, { status: "ok", bus: nextBus(data.arrivals, Date.now()) }];
-          } catch {
-            return [id, { status: "error" }];
-          }
-        }),
-      );
+      let byStop = {};
+      try {
+        const res = await fetch(`${API_BASE}/api/arrivals/batch?stops=${stopIds.join(",")}`);
+        if (res.ok) byStop = (await res.json()).stops || {};
+      } catch {
+        // Offline or refused: every stop below counts as an error.
+      }
+      const now = Date.now();
+      const entries = stopIds.map((id) => {
+        const stop = byStop[id];
+        return [
+          id,
+          stop && !stop.error ? { status: "ok", bus: nextBus(stop.arrivals, now) } : { status: "error" },
+        ];
+      });
       if (cancelled) return;
       setResults((prev) => {
         // Keep stops dropped from the list (sheet collapsed) so reopening it
