@@ -1,0 +1,75 @@
+import { useEffect, useState } from "react";
+import { API_BASE } from "../constants";
+
+// How many of the closest stops get a "next bus" card under the Nearby map.
+export const NEAREST_COUNT = 2;
+const REFRESH_MS = 30 * 1000;
+
+// When the bus is due, in ms since epoch (null if the feed's time won't parse).
+export function busDueMs(bus) {
+  const t = new Date(`${bus.date} ${bus.stopTime}`).getTime();
+  return Number.isNaN(t) ? null : t;
+}
+
+// The soonest bus that is really coming: canceled trips without live GPS are
+// skipped (same rule as the arrivals list), as are rows already well past due.
+function nextBus(arrivals, now) {
+  for (const bus of arrivals || []) {
+    const live = bus.estimated === "1";
+    if (bus.canceled === "1" && !live) continue;
+    const due = busDueMs(bus);
+    if (due === null || due < now - 60 * 1000) continue;
+    return bus;
+  }
+  return null;
+}
+
+// Next bus at each of the closest `NEAREST_COUNT` stops in `stops` (already
+// sorted nearest first), refreshed every 30 s while `enabled`. Keyed by stop
+// id: { status: "loading" | "ok" | "error", bus }.
+export function useNearestArrivals(stops, enabled) {
+  const ids = (stops || []).slice(0, NEAREST_COUNT).map((s) => s.stop_id);
+  const key = ids.join(",");
+  const [results, setResults] = useState({});
+
+  useEffect(() => {
+    if (!enabled || !key) return;
+    const stopIds = key.split(",");
+    let cancelled = false;
+
+    const load = async () => {
+      const entries = await Promise.all(
+        stopIds.map(async (id) => {
+          try {
+            const res = await fetch(`${API_BASE}/api/arrivals?stop=${id}`);
+            if (!res.ok) return [id, { status: "error" }];
+            const data = await res.json();
+            return [id, { status: "ok", bus: nextBus(data.arrivals, Date.now()) }];
+          } catch {
+            return [id, { status: "error" }];
+          }
+        }),
+      );
+      if (cancelled) return;
+      setResults((prev) => {
+        const next = {};
+        for (const [id, value] of entries) {
+          // A failed refresh keeps the last good time rather than flashing an error.
+          next[id] = value.status === "error" && prev[id]?.status === "ok" ? prev[id] : value;
+        }
+        return next;
+      });
+    };
+
+    load();
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, REFRESH_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [key, enabled]);
+
+  return results;
+}

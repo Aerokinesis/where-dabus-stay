@@ -238,8 +238,11 @@
   }
 }
 
+/* Heading over a map that takes the rest of the tab's height */
 .mobileMapOnly {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
 }
 
 @media (min-width: 640px) {

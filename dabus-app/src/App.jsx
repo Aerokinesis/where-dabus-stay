@@ -42,6 +42,7 @@ import AdherenceBadge from "./components/AdherenceBadge";
 import { useArrivals } from "./hooks/useArrivals";
 import { useFavorites } from "./hooks/useFavorites";
 import { useNearbyStops, loadLastLocation, geolocationPermission } from "./hooks/useNearbyStops";
+import { useNearestArrivals } from "./hooks/useNearestArrivals";
 import { useBusTracking } from "./hooks/useBusTracking";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import PullToRefreshIndicator from "./components/PullToRefreshIndicator";
@@ -739,6 +740,13 @@ function App() {
 
   // ─────────────────────────────────────────────────────────────────────────
 
+  // Next bus at the two closest stops, shown as cards along the bottom of the
+  // Nearby map. Fetched only while that map is on screen.
+  const nearbyMapVisible = isMobile
+    ? activeTab === "nearby" && (!arrivals || arrivalsTab !== "nearby") && !trackingView
+    : !(trackingView && busLocation) && !(activeTab === "routes" && selectedRoute);
+  const nearestArrivals = useNearestArrivals(nearbyStopsMap, nearbyMapVisible);
+
   const tabContent = (
     <>
       {activeTab === "favorites" &&
@@ -1047,6 +1055,7 @@ function App() {
                 findingLocation={findingLocation}
                 needsLocationTap={needsLocationTap}
                 onLocateTap={locateOnTap}
+                nearestArrivals={nearestArrivals}
               />
             </div>
           )}
@@ -1107,6 +1116,7 @@ function App() {
               onMapMove={setMapCenter}
               fullHeight
               searchRadius={settings.searchRadius}
+              nearestArrivals={nearestArrivals}
             />
           )}
           </Suspense>
