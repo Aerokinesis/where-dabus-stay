@@ -9,10 +9,12 @@ import {
   Circle,
   useMap,
   useMapEvents,
+  AttributionControl,
 } from "react-leaflet";
 import MapRecenterControl from "./MapRecenterControl";
 import MapFab from "./MapFab";
-import { NEAREST_COUNT, busDueMs } from "../hooks/useNearestArrivals";
+import NearbyStopsSheet from "./NearbyStopsSheet";
+import { NEAREST_COUNT, EXPANDED_COUNT } from "../hooks/useNearestArrivals";
 
 // Stop dot size: 18px across, outline included, for both marker kinds.
 const DOT = 18;
@@ -67,61 +69,6 @@ function FollowLocation({ location }) {
   return null;
 }
 
-// Average walking pace, 3 mph = 20 min per mile. Distances are straight-line,
-// so this is a lower bound ("~").
-const WALK_MIN_PER_MILE = 20;
-
-function titleCase(name) {
-  return name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function minutesLabel(bus) {
-  const diff = Math.round((busDueMs(bus) - Date.now()) / 60000);
-  if (diff <= 0) return "Now";
-  if (diff < 60) return `${diff} min`;
-  const mins = diff % 60;
-  return `${Math.floor(diff / 60)} hr${mins ? ` ${mins} min` : ""}`;
-}
-
-// One card per nearest stop, along the bottom of the map: the stop, how far a
-// walk it is, and the next bus due there. Tapping opens the stop's arrivals.
-function NearestStopCard({ stop, result, onSelectStop }) {
-  const walk = Math.max(1, Math.round(stop.distance * WALK_MIN_PER_MILE));
-  const bus = result?.bus;
-  return (
-    <button
-      type="button"
-      className={styles.nearestCard}
-      onClick={() => onSelectStop(stop.stop_id)}
-    >
-      <span className={styles.nearestTop}>
-        <span className={styles.nearestName}>{titleCase(stop.stop_name)}</span>
-        <span className={styles.nearestWalk}>~{walk} min walk</span>
-      </span>
-      {!result || result.status === "loading" ? (
-        <span className={styles.nearestMuted}>Checking buses…</span>
-      ) : result.status === "error" ? (
-        <span className={styles.nearestMuted}>Times unavailable</span>
-      ) : !bus ? (
-        <span className={styles.nearestMuted}>No upcoming buses</span>
-      ) : (
-        <span className={styles.nearestBusInfo}>
-          <span className={styles.nearestBus}>
-            <span className={styles.nearestRoute}>{bus.route}</span>
-            <span
-              className={`${styles.nearestTime} ${bus.estimated === "1" ? styles.nearestTimeLive : ""}`}
-              title={bus.estimated === "1" ? "Live GPS estimate" : "Scheduled time"}
-            >
-              {minutesLabel(bus)}
-            </span>
-          </span>
-          <span className={styles.nearestHeadsign}>to {titleCase(bus.headsign)}</span>
-        </span>
-      )}
-    </button>
-  );
-}
-
 function NearbyStopsMap({
   userLocation,
   nearbyStopsMap,
@@ -137,6 +84,8 @@ function NearbyStopsMap({
   needsLocationTap = false,
   onLocateTap,
   nearestArrivals,
+  sheetExpanded = false,
+  onSheetExpandedChange,
 }) {
   const [recenterTrigger, setRecenterTrigger] = useState(0);
 
@@ -160,7 +109,10 @@ function NearbyStopsMap({
         center={initialCenter}
         zoom={15}
         style={{ height: "100%", width: "100%" }}
+        attributionControl={false}
       >
+        {/* Top right, since the stops sheet covers the bottom edge */}
+        <AttributionControl position="topright" />
         <MapMoveTracker onMapMove={onMapMove} />
         <FollowLocation location={userLocation} />
         <TileLayer
@@ -319,16 +271,15 @@ function NearbyStopsMap({
       </div>
 
       {nearestArrivals && userLocation && nearbyStopsMap?.length > 0 && (
-        <div className={styles.nearestRow} aria-label="Closest stops">
-          {nearbyStopsMap.slice(0, NEAREST_COUNT).map((stop) => (
-            <NearestStopCard
-              key={stop.stop_id}
-              stop={stop}
-              result={nearestArrivals[stop.stop_id]}
-              onSelectStop={onSelectStop}
-            />
-          ))}
-        </div>
+        <NearbyStopsSheet
+          stops={nearbyStopsMap}
+          arrivals={nearestArrivals}
+          expanded={sheetExpanded}
+          onExpandedChange={onSheetExpandedChange}
+          onSelectStop={onSelectStop}
+          collapsedCount={NEAREST_COUNT}
+          expandedCount={EXPANDED_COUNT}
+        />
       )}
       </div>
     </div>

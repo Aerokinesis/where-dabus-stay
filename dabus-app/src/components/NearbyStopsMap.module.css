@@ -63,134 +63,39 @@
   position: relative;
 }
 
-/* Map buttons and the nearest-stop cards, stacked along the bottom edge.
-   Clear of the attribution line; only the controls themselves take taps so
-   the map can still be panned between them. */
+/* Map buttons stacked over the nearby-stops sheet, which is docked to the
+   bottom edge. Spans the full map height so the sheet can size itself as a
+   share of it; only the controls themselves take taps, so the map can still
+   be panned around them. */
 .bottomOverlay {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 22px;
+  inset: 0;
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
+  justify-content: flex-end;
+  gap: 12px;
   pointer-events: none;
 }
 
 .fabStack {
   align-self: flex-end;
-  margin-right: 14px;
+  margin-right: 24px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   pointer-events: auto;
 }
 
-.nearestRow {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: 8px;
+/* Nothing under the buttons when there's no sheet: keep their old spacing. */
+.fabStack:last-child {
+  margin-bottom: 24px;
 }
 
-.nearestCard {
-  pointer-events: auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.nearestCard:hover {
-  background: var(--bg);
-}
-
-.nearestCard:active {
-  transform: scale(0.98);
-}
-
-.nearestCard:focus-visible {
-  outline: 3px solid var(--primary);
-  outline-offset: 2px;
-}
-
-.nearestTop {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.nearestName {
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.nearestWalk,
-.nearestMuted {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.nearestBusInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.nearestBus {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.nearestRoute {
-  flex-shrink: 0;
-  background: var(--primary);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 6px;
-}
-
-.nearestHeadsign {
-  font-size: 12px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.nearestTime {
-  flex-shrink: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.nearestTimeLive {
-  color: var(--live-text);
-}
-
-/* Wider desktop panel: keep the cards a comfortable width, not edge to edge. */
-.mapWrapperFull .nearestRow {
-  max-width: 560px;
+/* Wider desktop panel: dock the sheet bottom-left at a list-like width. */
+.mapWrapperFull .bottomOverlay > section {
+  width: min(420px, 100% - 32px);
+  margin-left: 16px;
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }

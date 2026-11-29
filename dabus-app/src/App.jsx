@@ -42,7 +42,7 @@ import AdherenceBadge from "./components/AdherenceBadge";
 import { useArrivals } from "./hooks/useArrivals";
 import { useFavorites } from "./hooks/useFavorites";
 import { useNearbyStops, loadLastLocation, geolocationPermission } from "./hooks/useNearbyStops";
-import { useNearestArrivals } from "./hooks/useNearestArrivals";
+import { useNearestArrivals, NEAREST_COUNT, EXPANDED_COUNT } from "./hooks/useNearestArrivals";
 import { useBusTracking } from "./hooks/useBusTracking";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import PullToRefreshIndicator from "./components/PullToRefreshIndicator";
@@ -740,12 +740,19 @@ function App() {
 
   // ─────────────────────────────────────────────────────────────────────────
 
-  // Next bus at the two closest stops, shown as cards along the bottom of the
-  // Nearby map. Fetched only while that map is on screen.
+  // Next bus at the closest stops, listed in a sheet along the bottom of the
+  // Nearby map: two while it's collapsed, more once it's expanded. Fetched
+  // only while that map is on screen. One state for both maps (mobile and
+  // desktop) so resizing across the breakpoint keeps the sheet as it was.
   const nearbyMapVisible = isMobile
     ? activeTab === "nearby" && (!arrivals || arrivalsTab !== "nearby") && !trackingView
     : !(trackingView && busLocation) && !(activeTab === "routes" && selectedRoute);
-  const nearestArrivals = useNearestArrivals(nearbyStopsMap, nearbyMapVisible);
+  const [nearbySheetExpanded, setNearbySheetExpanded] = useState(false);
+  const nearestArrivals = useNearestArrivals(
+    nearbyStopsMap,
+    nearbyMapVisible,
+    nearbySheetExpanded ? EXPANDED_COUNT : NEAREST_COUNT,
+  );
 
   const tabContent = (
     <>
@@ -1056,6 +1063,8 @@ function App() {
                 needsLocationTap={needsLocationTap}
                 onLocateTap={locateOnTap}
                 nearestArrivals={nearestArrivals}
+                sheetExpanded={nearbySheetExpanded}
+                onSheetExpandedChange={setNearbySheetExpanded}
               />
             </div>
           )}
@@ -1117,6 +1126,8 @@ function App() {
               fullHeight
               searchRadius={settings.searchRadius}
               nearestArrivals={nearestArrivals}
+              sheetExpanded={nearbySheetExpanded}
+              onSheetExpandedChange={setNearbySheetExpanded}
             />
           )}
           </Suspense>

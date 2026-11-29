@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { API_BASE } from "../constants";
 
-// How many of the closest stops get a "next bus" card under the Nearby map.
+// How many of the closest stops the Nearby map's sheet lists: collapsed, and
+// expanded. The expanded cap keeps the 30 s refresh to a handful of requests.
 export const NEAREST_COUNT = 2;
+export const EXPANDED_COUNT = 10;
 const REFRESH_MS = 30 * 1000;
 
 // When the bus is due, in ms since epoch (null if the feed's time won't parse).
@@ -24,11 +26,11 @@ function nextBus(arrivals, now) {
   return null;
 }
 
-// Next bus at each of the closest `NEAREST_COUNT` stops in `stops` (already
-// sorted nearest first), refreshed every 30 s while `enabled`. Keyed by stop
-// id: { status: "loading" | "ok" | "error", bus }.
-export function useNearestArrivals(stops, enabled) {
-  const ids = (stops || []).slice(0, NEAREST_COUNT).map((s) => s.stop_id);
+// Next bus at each of the closest `count` stops in `stops` (already sorted
+// nearest first), refreshed every 30 s while `enabled`. Keyed by stop id:
+// { status: "ok" | "error", bus }; a stop not fetched yet has no entry.
+export function useNearestArrivals(stops, enabled, count = NEAREST_COUNT) {
+  const ids = (stops || []).slice(0, count).map((s) => s.stop_id);
   const key = ids.join(",");
   const [results, setResults] = useState({});
 
@@ -52,7 +54,9 @@ export function useNearestArrivals(stops, enabled) {
       );
       if (cancelled) return;
       setResults((prev) => {
-        const next = {};
+        // Keep stops dropped from the list (sheet collapsed) so reopening it
+        // shows their last times while the refresh runs.
+        const next = { ...prev };
         for (const [id, value] of entries) {
           // A failed refresh keeps the last good time rather than flashing an error.
           next[id] = value.status === "error" && prev[id]?.status === "ok" ? prev[id] : value;
