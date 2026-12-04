@@ -1,5 +1,6 @@
-/* Schedule-adherence pill in the bus-tracking header. Uses existing
-   contrast-checked text tokens; magenta stays reserved for "Arrived". */
+/* Schedule-adherence label: a pill in the bus-tracking header, or plain
+   underlined text under an arrival card's countdown (.text). Colors come
+   from contrast-checked theme tokens: on time green, late red, early blue. */
 .badge {
   flex-shrink: 0;
   font-size: 12px;
@@ -10,14 +11,24 @@
   white-space: nowrap;
 }
 
+.text {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.onTime {
+  color: var(--live-text);
+}
+
 .late {
-  color: var(--accent-text);
+  color: var(--danger);
 }
 
 .early {
   color: var(--primary-text);
-}
-
-.onTime {
-  color: var(--text-muted);
 }
