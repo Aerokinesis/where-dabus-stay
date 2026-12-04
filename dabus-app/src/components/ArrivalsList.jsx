@@ -52,16 +52,6 @@ function ArrivalsList({
     return { value: `${Math.floor(diff / 60)}h${mins ? ` ${mins}m` : ""}`, unit: "" };
   };
 
-  // The list card's big countdown: a number with a small unit beside it
-  // ("4 min"), or a single value ("Now", "1h 5m").
-  const getCardEta = (stopTime, date) => {
-    const diff = Math.round((new Date(`${date} ${stopTime}`) - new Date()) / 60000);
-    if (diff <= 0) return { value: "Now", unit: "" };
-    if (diff < 60) return { value: diff, unit: "min" };
-    const mins = diff % 60;
-    return { value: `${Math.floor(diff / 60)}h${mins ? ` ${mins}m` : ""}`, unit: "" };
-  };
-
   const getStatus = (bus) => {
     const isArrived = bus.arrived === true;
     const isLive = bus.estimated === "1";
@@ -335,7 +325,6 @@ function ArrivalsList({
         {safeArrivals.map((bus) => {
           const { isArrived, isLive, isCanceled } = getStatus(bus);
 
-          const eta = getCardEta(bus.stopTime, bus.date);
           const meta = [
             isArrived ? `Due ${bus.stopTime}` : bus.stopTime,
             (isLive || isArrived) && bus.vehicle ? `Bus ${bus.vehicle}` : null,
@@ -350,20 +339,16 @@ function ArrivalsList({
               <div className={styles.routeBadge}>{bus.route}</div>
               <div className={styles.headsign}>{bus.headsign}</div>
               <div className={styles.eta}>
-                {isArrived ? (
-                  <span className={styles.etaArrived}>Arrived</span>
-                ) : isCanceled ? (
-                  <span className={styles.etaValue}>—</span>
-                ) : (
-                  <span className={styles.etaValue}>
-                    {eta.value}
-                    {eta.unit && <span className={styles.etaUnit}> {eta.unit}</span>}
-                  </span>
-                )}
+                <div className={isArrived ? styles.arrivedTime : styles.time}>
+                  {isArrived
+                    ? "Arrived"
+                    : isCanceled
+                      ? "—"
+                      : getMinutesUntil(bus.stopTime, bus.date)}
+                </div>
                 {/* Server-computed: estimated time here vs. this trip's scheduled time here. */}
                 {isLive && !isArrived && (
                   <AdherenceBadge
-                    variant="text"
                     adherence={bus.adherence}
                     title="This bus's estimated time at this stop compared with its scheduled time"
                   />
@@ -373,7 +358,11 @@ function ArrivalsList({
 
             <div className={styles.cardBottom}>
               <span
-                className={`${styles.statusText} ${isArrived ? styles.statusArrived : isLive ? styles.statusLive : isCanceled ? styles.statusCanceled : styles.statusScheduled}`}
+                className={
+                  isArrived
+                    ? styles.arrivedTag
+                    : `${styles.liveTag} ${isLive ? styles.live : isCanceled ? styles.canceledPill : styles.scheduled}`
+                }
               >
                 {isArrived ? "✓ Arrived" : isLive ? "● Live" : isCanceled ? "○ Canceled" : "○ Scheduled"}
               </span>

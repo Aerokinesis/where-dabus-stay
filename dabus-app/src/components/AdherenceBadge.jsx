@@ -10,12 +10,9 @@ const MAX_REPORT_AGE_S = 120;
 // "5 min late" / "2 min early" / "On time". Adherence is minutes off schedule
 // with positive = early, negative = late: TheBus's vehicle adherence for a
 // tracked bus, or the server's at-this-stop figure on an arrival card.
-// variant "pill" (outlined, for the tracking header) or "text" (underlined,
-// for arrival cards).
 function AdherenceBadge({
   adherence,
   ageS,
-  variant = "pill",
   title = "Compared with the schedule, from TheBus's live vehicle data",
 }) {
   if (adherence == null) return null;
@@ -34,7 +31,7 @@ function AdherenceBadge({
   }
 
   return (
-    <span className={`${variant === "text" ? styles.text : styles.badge} ${tone}`} title={title}>
+    <span className={`${styles.badge} ${tone}`} title={title}>
       {label}
     </span>
   );
