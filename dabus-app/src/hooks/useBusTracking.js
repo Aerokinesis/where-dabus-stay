@@ -2,6 +2,10 @@ import { useState, useEffect } from "react";
 
 import { API_BASE } from "../constants";
 
+// Same cutoff the adherence badge uses: an older vehicle report describes where
+// the bus was, not where it is.
+const MAX_POSITION_AGE_S = 120;
+
 export function useBusTracking(setError) {
   const [selectedBus, setSelectedBus] = useState(null);
   const [busLocation, setBusLocation] = useState(null);
@@ -9,19 +13,31 @@ export function useBusTracking(setError) {
   const [tripStops, setTripStops] = useState(null);
   const [trackingLoading, setTrackingLoading] = useState(false);
 
-  // Schedule adherence for the tracked bus (from /api/vehicle, which wraps
-  // TheBus's vehicle API). Merged into busLocation only if that bus is still
-  // the one being tracked when the response lands.
+  // Live status for the tracked bus (from /api/vehicle, which wraps TheBus's
+  // vehicle API): schedule adherence, plus its current position so the marker
+  // moves instead of staying where the bus was when it was tapped. Merged into
+  // busLocation only if that bus is still the one being tracked when the
+  // response lands.
   const loadVehicleStatus = async (number) => {
     try {
       const res = await fetch(`${API_BASE}/api/vehicle/${number}`);
       if (!res.ok) return;
       const data = await res.json();
-      setBusLocation((current) =>
-        current && current.number === number
-          ? { ...current, adherence: data.adherence, adherenceAgeS: data.last_message_age_s }
-          : current,
-      );
+      // Move the marker only on a recent report with real coordinates; a stale
+      // or 0,0 fix would be a step backwards from the position we already show.
+      const lat = Number.parseFloat(data.latitude);
+      const lon = Number.parseFloat(data.longitude);
+      const fresh = data.last_message_age_s != null && data.last_message_age_s <= MAX_POSITION_AGE_S;
+      const hasFix = Number.isFinite(lat) && Number.isFinite(lon) && lat !== 0 && lon !== 0;
+      setBusLocation((current) => {
+        if (!current || current.number !== number) return current;
+        const next = { ...current, adherence: data.adherence, adherenceAgeS: data.last_message_age_s };
+        if (fresh && hasFix) {
+          next.latitude = data.latitude;
+          next.longitude = data.longitude;
+        }
+        return next;
+      });
     } catch {
       // No badge this round; the next refresh tries again.
     }
