@@ -35,6 +35,46 @@ const stopTimesByTrip = stopTimes.reduce((acc, row) => {
     return acc
 }, {})
 
+// Scheduled time of every trip at every stop, so the arrivals API can say how
+// far off schedule a live bus is at that stop (TheBus's arrivals give the trip
+// ID and an estimated time, but not the scheduled one). Written to its own file
+// in a compact form the server loads into typed arrays: per stop, a flat list
+// of [trip ID delta, minutes] pairs with trip IDs sorted ascending, each stored
+// as the difference from the one before. Minutes count from midnight of the
+// service day and can pass 1440 (GTFS writes after-midnight trips as 25:10:00).
+// Departure time is used: it's when the bus leaves a rider's stop, and differs
+// from arrival only where a bus waits (start of a trip, timepoints).
+console.log("Building stop schedules...")
+const gtfsMinutes = (t) => {
+    const m = /^(\d+):(\d{2})/.exec(t || "")
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null
+}
+// A trip's last stop is left out: nobody boards there, and schedules pad the
+// end of the line, so buses routinely reach it "15 min early", which would
+// only mislead.
+const lastSequence = {} // trip_id -> highest stop_sequence
+for (const [tripId, times] of Object.entries(stopTimesByTrip)) {
+    lastSequence[tripId] = Math.max(...times.map((st) => parseInt(st.stop_sequence)))
+}
+const scheduleRows = {} // display stop id -> [[trip, minutes], ...]
+for (const st of stopTimes) {
+    const minutes = gtfsMinutes(st.departure_time || st.arrival_time)
+    if (minutes == null || !/^\d+$/.test(st.trip_id)) continue
+    if (parseInt(st.stop_sequence) === lastSequence[st.trip_id]) continue
+    ;(scheduleRows[displayStopId(st.stop_id)] ||= []).push([Number(st.trip_id), minutes])
+}
+const stopSchedules = {}
+for (const [stopId, rows] of Object.entries(scheduleRows)) {
+    rows.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    const flat = []
+    let prev = 0
+    for (const [trip, minutes] of rows) {
+        flat.push(trip - prev, minutes)
+        prev = trip
+    }
+    stopSchedules[stopId] = flat
+}
+
 // Build shapes: shape_id -> [[lat, lon], ...]
 console.log("Processing shapes...")
 const shapesTemp = shapesRaw.reduce((acc, row) => {
@@ -292,3 +332,6 @@ const out = { routeDirections, shapes, shapeStops, stopBearings, feedInfo }
 fs.writeFileSync("./data/processed.json", JSON.stringify(out))
 console.log(`Done. Wrote data/processed.json (${(fs.statSync("./data/processed.json").size / 1024 / 1024).toFixed(1)} MB)`)
 console.log(`  routeDirections: ${routeDirections.length}, shapes: ${Object.keys(shapes).length}, shapeStops: ${Object.keys(shapeStops).length}, stopBearings: ${Object.keys(stopBearings).length}`)
+
+fs.writeFileSync("./data/schedule.json", JSON.stringify({ feedInfo, stops: stopSchedules }))
+console.log(`Wrote data/schedule.json (${(fs.statSync("./data/schedule.json").size / 1024 / 1024).toFixed(1)} MB), ${Object.keys(stopSchedules).length} stops`)

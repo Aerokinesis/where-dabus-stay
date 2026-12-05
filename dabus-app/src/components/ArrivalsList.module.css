@@ -143,6 +143,15 @@
   flex-shrink: 0;
 }
 
+/* Top-right of a list card: the time chip with the late/early pill under it. */
+.eta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
 .arrivedCard {
   opacity: 0.9;
 }
@@ -203,6 +212,14 @@
   font-size: 12px;
   color: var(--text-muted);
   flex: 1;
+}
+
+/* "11:50 PM · Bus 711", filling the row so Track sits at the right. */
+.cardMeta {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .vehicle {

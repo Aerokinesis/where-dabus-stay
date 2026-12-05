@@ -36,7 +36,7 @@ node --max-old-space-size=4096 preprocess.js
    will be clean (the re-download is byte-identical after LF normalization):
 
 ```bash
-git status        # expect data/*.txt AND data/processed.json modified
+git status        # expect data/*.txt, data/processed.json AND data/schedule.json modified
 ```
 
 4. If there are changes, commit and push to deploy — Railway redeploys the backend:
@@ -47,7 +47,7 @@ git commit -m "Refresh GTFS feed"
 git push origin main
 ```
 
-For local testing before pushing, restart the Express server so it reloads `processed.json`:
+For local testing before pushing, restart the Express server so it reloads `processed.json` and `schedule.json`:
 
 ```bash
 # Ctrl+C the running server, then:
