@@ -1,2 +1,2 @@
 feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date,feed_version,feed_description
-TheBus,http://www.thebus.org,en,20260809,20261205,(2608_v5_BusRail_MERGED_Landlines),
+TheBus,http://www.thebus.org,en,20261122,20270306,2026.11.13(2612_v7_BusRail_MERGED_Landlines),
