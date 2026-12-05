@@ -1,7 +1,6 @@
 import { useState } from "react";
 import styles from "./ArrivalsList.module.css";
 import RouteAlerts from "./RouteAlerts";
-import AdherenceBadge from "./AdherenceBadge";
 
 function ArrivalsList({
   arrivals,
@@ -325,11 +324,6 @@ function ArrivalsList({
         {safeArrivals.map((bus) => {
           const { isArrived, isLive, isCanceled } = getStatus(bus);
 
-          const meta = [
-            isArrived ? `Due ${bus.stopTime}` : bus.stopTime,
-            (isLive || isArrived) && bus.vehicle ? `Bus ${bus.vehicle}` : null,
-          ].filter(Boolean);
-
           return (
           <div
             key={bus.id}
@@ -338,40 +332,35 @@ function ArrivalsList({
             <div className={styles.cardTop}>
               <div className={styles.routeBadge}>{bus.route}</div>
               <div className={styles.headsign}>{bus.headsign}</div>
-              <div className={styles.eta}>
-                <div className={isArrived ? styles.arrivedTime : styles.time}>
-                  {isArrived
-                    ? "Arrived"
-                    : isCanceled
-                      ? "—"
-                      : getMinutesUntil(bus.stopTime, bus.date)}
-                </div>
-                {/* Server-computed: estimated time here vs. this trip's scheduled time here. */}
-                {isLive && !isArrived && (
-                  <AdherenceBadge
-                    adherence={bus.adherence}
-                    title="This bus's estimated time at this stop compared with its scheduled time"
-                  />
-                )}
+              <div className={isArrived ? styles.arrivedTime : styles.time}>
+                {isArrived
+                  ? "Arrived"
+                  : isCanceled
+                    ? "—"
+                    : getMinutesUntil(bus.stopTime, bus.date)}
               </div>
             </div>
 
             <div className={styles.cardBottom}>
-              <span
-                className={
-                  isArrived
-                    ? styles.arrivedTag
-                    : `${styles.liveTag} ${isLive ? styles.live : isCanceled ? styles.canceledPill : styles.scheduled}`
-                }
-              >
-                {isArrived ? "✓ Arrived" : isLive ? "● Live" : isCanceled ? "○ Canceled" : "○ Scheduled"}
-              </span>
-              <span className={styles.cardMeta}>
-                <span className={styles.scheduledTime}>{meta[0]}</span>
-                {meta[1] && <> · {meta[1]}</>}
-              </span>
-              {!isArrived && (
+              {isArrived ? (
                 <>
+                  <span className={styles.arrivedTag}>✓ Arrived</span>
+                  <span className={styles.scheduledTime}>Due {bus.stopTime}</span>
+                  {bus.vehicle && (
+                    <span className={styles.vehicle}>Bus #{bus.vehicle}</span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span
+                    className={`${styles.liveTag} ${isLive ? styles.live : isCanceled ? styles.canceledPill : styles.scheduled}`}
+                  >
+                    {isLive ? "● Live" : isCanceled ? "○ Canceled" : "○ Scheduled"}
+                  </span>
+                  <span className={styles.scheduledTime}>{bus.stopTime}</span>
+                  {isLive && (
+                    <span className={styles.vehicle}>Bus #{bus.vehicle}</span>
+                  )}
                   {isLive &&
                     (selectedBus?.id === bus.id ? (
                       <span className={styles.trackingPill}>

@@ -7,14 +7,9 @@ const ON_TIME_MIN = 1;
 // where it is; show nothing rather than a stale claim.
 const MAX_REPORT_AGE_S = 120;
 
-// "5 min late" / "2 min early" / "On time". Adherence is minutes off schedule
-// with positive = early, negative = late: TheBus's vehicle adherence for a
-// tracked bus, or the server's at-this-stop figure on an arrival card.
-function AdherenceBadge({
-  adherence,
-  ageS,
-  title = "Compared with the schedule, from TheBus's live vehicle data",
-}) {
+// "5 min late" / "2 min early" / "On time" for a tracked bus. TheBus's
+// adherence is minutes off schedule with positive = early, negative = late.
+function AdherenceBadge({ adherence, ageS }) {
   if (adherence == null) return null;
   if (ageS != null && ageS > MAX_REPORT_AGE_S) return null;
 
@@ -31,7 +26,7 @@ function AdherenceBadge({
   }
 
   return (
-    <span className={`${styles.badge} ${tone}`} title={title}>
+    <span className={`${styles.badge} ${tone}`} title="Compared with the schedule, from TheBus's live vehicle data">
       {label}
     </span>
   );

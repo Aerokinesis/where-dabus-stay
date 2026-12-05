@@ -84,70 +84,6 @@ const { routeDirections, shapes, shapeStops, stopBearings, feedInfo } = JSON.par
     fs.readFileSync("./data/processed.json", "utf8")
 )
 
-// Scheduled time of every trip at every stop (built by preprocess.js), used to
-// say how far off schedule a live bus is at the stop being asked about. Held as
-// typed arrays (~9 MB for 1.4M stop times) rather than plain objects, which
-// would cost several times that against Railway's 512 MB limit. If the file is
-// missing, arrivals just go out without the adherence field.
-const stopSchedules = new Map() // display stop id -> { trips: Int32Array (sorted), minutes: Int16Array }
-try {
-    const { stops: flatSchedules } = JSON.parse(fs.readFileSync("./data/schedule.json", "utf8"))
-    for (const [stopId, flat] of Object.entries(flatSchedules)) {
-        const n = flat.length / 2
-        const trips = new Int32Array(n)
-        const minutes = new Int16Array(n)
-        let trip = 0
-        for (let i = 0; i < n; i++) {
-            trip += flat[2 * i] // stored as the difference from the previous trip ID
-            trips[i] = trip
-            minutes[i] = flat[2 * i + 1]
-        }
-        stopSchedules.set(stopId, { trips, minutes })
-    }
-} catch (err) {
-    console.warn(`Schedule adherence disabled: couldn't load data/schedule.json (${err.message}). Run node preprocess.js.`)
-}
-
-// "3:45 PM" -> minutes since midnight, or null.
-function clockMinutes(text) {
-    const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(String(text || "").trim())
-    if (!m) return null
-    return (Number(m[1]) % 12 + (m[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(m[2])
-}
-
-// A larger gap than this means the trip matched the wrong schedule (say, a
-// stale GTFS feed reusing a trip ID), not a bus that's really that far off.
-const MAX_ADHERENCE_MIN = 90
-
-// Minutes a live arrival is off schedule at this stop, positive = early and
-// negative = late (the same sign as TheBus's vehicle adherence), or null when
-// it isn't live or its trip isn't in our schedule (e.g. the GTFS feed is out
-// of date). Compares TheBus's estimated stopTime with the trip's scheduled
-// time at this stop in the GTFS feed.
-function scheduleAdherence(stop, arrival) {
-    if (arrival.estimated !== "1") return null
-    const schedule = stopSchedules.get(stop)
-    const trip = Number(arrival.trip)
-    const estimate = clockMinutes(arrival.stopTime)
-    if (!schedule || !Number.isInteger(trip) || estimate == null) return null
-
-    const { trips, minutes } = schedule
-    let lo = 0, hi = trips.length
-    while (lo < hi) {
-        const mid = (lo + hi) >> 1
-        if (trips[mid] < trip) lo = mid + 1
-        else hi = mid
-    }
-    // A loop trip can pass the same stop twice; take the visit nearest the estimate.
-    let best = null
-    for (let i = lo; i < trips.length && trips[i] === trip; i++) {
-        // Wrapped into -720..719 so a 25:10 schedule time lines up with "1:12 AM".
-        const early = (((minutes[i] - estimate) % 1440) + 2160) % 1440 - 720
-        if (best == null || Math.abs(early) < Math.abs(best)) best = early
-    }
-    return best != null && Math.abs(best) <= MAX_ADHERENCE_MIN ? best : null
-}
-
 // Index stops by stop_id
 const stopsById = stops.reduce((acc, stop) => {
     acc[stop.stop_id] = stop
@@ -235,10 +171,6 @@ function getArrivals(stop) {
         if (data.errorMessage) {
             console.error(`TheBus arrivals error for stop ${stop}: ${data.errorMessage}`)
             throw new TheBusRefused(data.errorMessage)
-        }
-        for (const arrival of data.arrivals || []) {
-            const adherence = scheduleAdherence(stop, arrival)
-            if (adherence != null) arrival.adherence = adherence
         }
         return data
     })()
