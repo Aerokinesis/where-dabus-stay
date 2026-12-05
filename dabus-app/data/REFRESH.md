@@ -62,6 +62,17 @@ cat feed_info.txt
 
 You should see a `feed_end_date` in the future.
 
+After pushing, confirm the Railway deploy picked it up. The production backend is
+`https://dabusoahu-production.up.railway.app` (the frontend gets it from `VITE_API_BASE`,
+set in Vercel — it isn't in the repo's `.env` files):
+
+```bash
+curl https://dabusoahu-production.up.railway.app/api/meta
+```
+
+`gtfs_feed_version` and `gtfs_feed_start_date` should match the new `feed_info.txt`.
+If they still show the old feed, the deploy hasn't finished or failed — check the Railway dashboard.
+
 ## Files in this directory
 
 Standard GTFS bundle:
