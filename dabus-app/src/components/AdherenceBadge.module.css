@@ -8,6 +8,14 @@
   white-space: nowrap;
 }
 
+/* The trip's scheduled time under a late/early label. */
+.due {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 .onTime {
   color: var(--live-text);
 }

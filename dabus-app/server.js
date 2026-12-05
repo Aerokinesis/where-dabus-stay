@@ -119,13 +119,26 @@ function clockMinutes(text) {
 // stale GTFS feed reusing a trip ID), not a bus that's really that far off.
 const MAX_ADHERENCE_MIN = 90
 
-// Minutes a live arrival is off schedule at this stop, positive = early and
-// negative = late (the same sign as TheBus's vehicle adherence), or null when
-// it isn't live or its trip isn't in our schedule (e.g. the GTFS feed is out
-// of date). Compares TheBus's estimated stopTime with the trip's scheduled
-// time at this stop in the GTFS feed.
+// Minutes since midnight (may pass 1440 for after-midnight trips) -> "3:58 PM".
+function formatClock(minutes) {
+    const m = ((minutes % 1440) + 1440) % 1440
+    const h = Math.floor(m / 60)
+    return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`
+}
+
+// How far off schedule a live arrival is at this stop: { adherence, scheduled }
+// with adherence in minutes, positive = early and negative = late (the same
+// sign as TheBus's vehicle adherence), and scheduled the trip's scheduled time
+// here ("3:58 PM"). Null when it isn't live, TheBus has marked the trip
+// canceled, or its trip isn't in our schedule (e.g. the GTFS feed is out of
+// date). Compares TheBus's estimated stopTime with the trip's scheduled time
+// at this stop in the GTFS feed.
 function scheduleAdherence(stop, arrival) {
     if (arrival.estimated !== "1") return null
+    // TheBus sometimes keeps a live bus attached to a trip it has canceled;
+    // the bus is really still on an earlier trip, so the trip's "delay" (seen
+    // at 70 min) describes a run that isn't happening.
+    if (arrival.canceled === "1") return null
     const schedule = stopSchedules.get(stop)
     const trip = Number(arrival.trip)
     const estimate = clockMinutes(arrival.stopTime)
@@ -143,9 +156,51 @@ function scheduleAdherence(stop, arrival) {
     for (let i = lo; i < trips.length && trips[i] === trip; i++) {
         // Wrapped into -720..719 so a 25:10 schedule time lines up with "1:12 AM".
         const early = (((minutes[i] - estimate) % 1440) + 2160) % 1440 - 720
-        if (best == null || Math.abs(early) < Math.abs(best)) best = early
+        if (best == null || Math.abs(early) < Math.abs(best.adherence)) {
+            best = { adherence: early, scheduled: formatClock(minutes[i]) }
+        }
     }
-    return best != null && Math.abs(best) <= MAX_ADHERENCE_MIN ? best : null
+    return best != null && Math.abs(best.adherence) <= MAX_ADHERENCE_MIN ? best : null
+}
+
+// Big at-stop delays are checked against TheBus's own adherence for the bus
+// (its vehicle API) before they're shown, since some come from shaky inputs:
+// predictions for a bus's next trip made while it's still on the one before,
+// or buses whose reports contradict the arrivals feed (seen: 34 min late at
+// the stop, 0 per the bus). Smaller figures go out unchecked, which keeps the
+// extra TheBus calls to the few buses that are well off schedule.
+const CROSS_CHECK_MIN = 10 // check figures at least this far off schedule
+const CROSS_CHECK_AGREE_MIN = 5 // ...and keep them only if the bus is within this of ours
+const CROSS_CHECK_MAX_AGE_S = 120 // ...and reported in this recently
+const CROSS_CHECK_TIMEOUT_MS = 3000
+
+async function confirmedByVehicle(arrival, adherence) {
+    if (Math.abs(adherence) < CROSS_CHECK_MIN) return true
+    if (!/^\d+$/.test(arrival.vehicle || "")) return false
+    try {
+        const v = await getVehicle(arrival.vehicle, CROSS_CHECK_TIMEOUT_MS)
+        return (
+            v != null &&
+            v.adherence != null &&
+            v.last_message_age_s != null &&
+            v.last_message_age_s <= CROSS_CHECK_MAX_AGE_S &&
+            Math.abs(v.adherence - adherence) <= CROSS_CHECK_AGREE_MIN
+        )
+    } catch {
+        return false
+    }
+}
+
+// Adds adherence and scheduled_time to each live arrival whose figure holds up.
+async function addScheduleAdherence(stop, arrivals) {
+    await Promise.all(
+        arrivals.map(async (arrival) => {
+            const result = scheduleAdherence(stop, arrival)
+            if (!result || !(await confirmedByVehicle(arrival, result.adherence))) return
+            arrival.adherence = result.adherence
+            arrival.scheduled_time = result.scheduled
+        }),
+    )
 }
 
 // Index stops by stop_id
@@ -236,10 +291,7 @@ function getArrivals(stop) {
             console.error(`TheBus arrivals error for stop ${stop}: ${data.errorMessage}`)
             throw new TheBusRefused(data.errorMessage)
         }
-        for (const arrival of data.arrivals || []) {
-            const adherence = scheduleAdherence(stop, arrival)
-            if (adherence != null) arrival.adherence = adherence
-        }
+        await addScheduleAdherence(stop, data.arrivals || [])
         return data
     })()
     promise.catch(() => {
@@ -297,13 +349,15 @@ app.get("/api/arrivals/batch", async (req, res) => {
 })
 
 // Live status for one bus from TheBus's vehicle API, for the tracking view's
-// "5 min late" badge. (TheBus documents a vehicleJSON variant too, but it
-// 404s on the live server; the XML one at /vehicle/ works.) Only the fields the app uses are passed on; the
-// feed's `driver` (an operator's employee number) deliberately is not.
-// Cached briefly per bus so several riders tracking the same bus, or quick
-// re-opens, don't each hit TheBus.
+// "5 min late" badge and the arrivals cross-check above. (TheBus documents a
+// vehicleJSON variant too, but it 404s on the live server; the XML one at
+// /vehicle/ works.) Only the fields the app uses are passed on; the feed's
+// `driver` (an operator's employee number) deliberately is not.
+// Cached briefly per bus so several riders tracking the same bus, quick
+// re-opens, or a bus listed at several stops don't each hit TheBus; lookups
+// already in flight are joined. Failures aren't cached.
 const VEHICLE_CACHE_MS = 15 * 1000
-const vehicleCache = new Map() // vehicle number -> { at, body }
+const vehicleCache = new Map() // vehicle number -> { at, promise }
 
 // TheBus timestamps look like "12/27/2022 2:25:11 PM" (local time, no zone).
 // Both values compared below come from the same response, so treating them as
@@ -316,57 +370,77 @@ function parseTheBusTime(text) {
     return Date.UTC(Number(y), Number(mo) - 1, Number(d), hour, Number(mi), Number(s))
 }
 
+// One bus's status (see the body below), or null if TheBus doesn't know it.
+// Throws if TheBus can't be reached. Bus numbers are checked by callers.
+function getVehicle(num, timeoutMs = 5000) {
+    const now = Date.now()
+    const hit = vehicleCache.get(num)
+    if (hit && now - hit.at < VEHICLE_CACHE_MS) return hit.promise
+    const promise = fetchVehicle(num, timeoutMs)
+    promise.catch(() => {
+        if (vehicleCache.get(num)?.promise === promise) vehicleCache.delete(num)
+    })
+    if (vehicleCache.size > 2000) {
+        for (const [key, entry] of vehicleCache) {
+            if (now - entry.at >= VEHICLE_CACHE_MS) vehicleCache.delete(key)
+        }
+    }
+    vehicleCache.set(num, { at: now, promise })
+    return promise
+}
+
 app.get("/api/vehicle/:num", async (req, res) => {
     const num = req.params.num
     if (!/^\d+$/.test(num)) {
         return res.status(400).json({ error: "Invalid vehicle number" })
     }
-    const hit = vehicleCache.get(num)
-    if (hit && Date.now() - hit.at < VEHICLE_CACHE_MS) return res.json(hit.body)
-
-    const url = new URL("http://api.thebus.org/vehicle/")
-    url.searchParams.set("key", process.env.THEBUS_API_KEY)
-    url.searchParams.set("num", num)
     try {
-        const response = await fetch(url.toString(), { signal: AbortSignal.timeout(5000) })
-        const $ = cheerio.load(await response.text(), { xml: true })
-        const field = (name) => $("vehicles > vehicle").first().children(name).text().trim()
-        const errorMessage = $("vehicles > errorMessage").text().trim()
-        if (!response.ok || errorMessage || $("vehicles > vehicle").length === 0) {
-            return res.status(404).json({ error: errorMessage || "Vehicle not found" })
-        }
-        const v = {
-            number: field("number"),
-            trip: field("trip"),
-            route_short_name: field("route_short_name"),
-            headsign: field("headsign"),
-            latitude: field("latitude"),
-            longitude: field("longitude"),
-            adherence: field("adherence"),
-            last_message: field("last_message"),
-        }
-        const data = { timestamp: $("vehicles > timestamp").text().trim() }
-        // adherence: minutes off schedule, positive = early, negative = late.
-        const adherence = Number.parseInt(v.adherence, 10)
-        const reported = parseTheBusTime(v.last_message)
-        const now = parseTheBusTime(data.timestamp)
-        const body = {
-            number: v.number,
-            trip: v.trip,
-            route_short_name: v.route_short_name,
-            headsign: v.headsign,
-            latitude: v.latitude,
-            longitude: v.longitude,
-            adherence: Number.isFinite(adherence) ? adherence : null,
-            // Seconds since the bus last reported in; null if unparseable.
-            last_message_age_s: reported != null && now != null ? Math.max(0, Math.round((now - reported) / 1000)) : null,
-        }
-        vehicleCache.set(num, { at: Date.now(), body })
+        const body = await getVehicle(num)
+        if (!body) return res.status(404).json({ error: "Vehicle not found" })
         res.json(body)
     } catch {
         res.status(500).json({ error: "Failed to fetch vehicle" })
     }
 })
+
+async function fetchVehicle(num, timeoutMs) {
+    const url = new URL("http://api.thebus.org/vehicle/")
+    url.searchParams.set("key", process.env.THEBUS_API_KEY)
+    url.searchParams.set("num", num)
+    const response = await fetch(url.toString(), { signal: AbortSignal.timeout(timeoutMs) })
+    const $ = cheerio.load(await response.text(), { xml: true })
+    const field = (name) => $("vehicles > vehicle").first().children(name).text().trim()
+    const errorMessage = $("vehicles > errorMessage").text().trim()
+    if (!response.ok || errorMessage || $("vehicles > vehicle").length === 0) {
+        return null
+    }
+    const v = {
+        number: field("number"),
+        trip: field("trip"),
+        route_short_name: field("route_short_name"),
+        headsign: field("headsign"),
+        latitude: field("latitude"),
+        longitude: field("longitude"),
+        adherence: field("adherence"),
+        last_message: field("last_message"),
+    }
+    const data = { timestamp: $("vehicles > timestamp").text().trim() }
+    // adherence: minutes off schedule, positive = early, negative = late.
+    const adherence = Number.parseInt(v.adherence, 10)
+    const reported = parseTheBusTime(v.last_message)
+    const now = parseTheBusTime(data.timestamp)
+    return {
+        number: v.number,
+        trip: v.trip,
+        route_short_name: v.route_short_name,
+        headsign: v.headsign,
+        latitude: v.latitude,
+        longitude: v.longitude,
+        adherence: Number.isFinite(adherence) ? adherence : null,
+        // Seconds since the bus last reported in; null if unparseable.
+        last_message_age_s: reported != null && now != null ? Math.max(0, Math.round((now - reported) / 1000)) : null,
+    }
+}
 
 // Shape endpoint
 app.get("/api/shape/:shapeId", (req, res) => {

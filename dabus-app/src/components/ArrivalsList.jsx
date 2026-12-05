@@ -350,6 +350,7 @@ function ArrivalsList({
                 {isLive && !isArrived && (
                   <AdherenceBadge
                     adherence={bus.adherence}
+                    scheduledTime={bus.scheduled_time}
                     title="This bus's estimated time at this stop compared with its scheduled time"
                   />
                 )}

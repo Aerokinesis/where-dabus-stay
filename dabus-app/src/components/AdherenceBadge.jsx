@@ -10,16 +10,22 @@ const MAX_REPORT_AGE_S = 120;
 // "5 min late" / "2 min early" / "On time". Adherence is minutes off schedule
 // with positive = early, negative = late: TheBus's vehicle adherence for a
 // tracked bus, or the server's at-this-stop figure on an arrival card.
+// scheduledTime ("3:58 PM"), when given, adds a "Due 3:58 PM" line under a
+// late or early label, so "4 mins" beside "31 min late" reads as a bus that
+// was due half an hour ago rather than a contradiction. The two lines are
+// siblings, so the parent lays them out (the arrival card stacks them).
 function AdherenceBadge({
   adherence,
   ageS,
+  scheduledTime,
   title = "Compared with the schedule, from TheBus's live vehicle data",
 }) {
   if (adherence == null) return null;
   if (ageS != null && ageS > MAX_REPORT_AGE_S) return null;
 
   let label, tone;
-  if (Math.abs(adherence) <= ON_TIME_MIN) {
+  const onTime = Math.abs(adherence) <= ON_TIME_MIN;
+  if (onTime) {
     label = "On time";
     tone = styles.onTime;
   } else if (adherence < 0) {
@@ -31,9 +37,12 @@ function AdherenceBadge({
   }
 
   return (
-    <span className={`${styles.badge} ${tone}`} title={title}>
-      {label}
-    </span>
+    <>
+      <span className={`${styles.badge} ${tone}`} title={title}>
+        {label}
+      </span>
+      {scheduledTime && !onTime && <span className={styles.due}>Due {scheduledTime}</span>}
+    </>
   );
 }
 
