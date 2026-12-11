@@ -56,13 +56,13 @@ function centerAbove(map, target, zoom, inset) {
   return map.unproject(point, zoom);
 }
 
-function FollowLocation({ location, getInset, followingRef }) {
+function FollowLocation({ location, getInset, followingRef, minZoom }) {
   const map = useMap();
   const lastLocation = useRef(location);
 
   useEffect(() => {
     if (location?.recenter && location !== lastLocation.current) {
-      const zoom = Math.max(map.getZoom(), 15);
+      const zoom = Math.max(map.getZoom(), minZoom);
       // Only one of the mobile/desktop maps is visible; flyTo on the hidden,
       // zero-size one throws (NaN LatLng), so just jump it there.
       const { x, y } = map.getSize();
@@ -73,18 +73,18 @@ function FollowLocation({ location, getInset, followingRef }) {
       followingRef.current = true;
     }
     lastLocation.current = location;
-  }, [location, map, getInset, followingRef]);
+  }, [location, map, getInset, followingRef, minZoom]);
 
   return null;
 }
 
 // The recenter button: flies back to the user, clear of the stops sheet.
-function RecenterOnTrigger({ trigger, location, getInset, followingRef }) {
+function RecenterOnTrigger({ trigger, location, getInset, followingRef, minZoom }) {
   const map = useMap();
 
   useEffect(() => {
     if (trigger === 0 || !location) return;
-    const zoom = Math.max(map.getZoom(), 15);
+    const zoom = Math.max(map.getZoom(), minZoom);
     const target = centerAbove(map, L.latLng(location.lat, location.lon), zoom, getInset());
     map.flyTo(target, zoom, { duration: 0.6 });
     followingRef.current = true;
@@ -140,6 +140,8 @@ function NearbyStopsMap({
   message,
   sheetExpanded = false,
   onSheetExpandedChange,
+  // Opening zoom, and the closest the map zooms out to when it recenters.
+  zoom = 15,
 }) {
   const [recenterTrigger, setRecenterTrigger] = useState(0);
   // Height of the stops sheet over the bottom of the map, read when the map
@@ -183,14 +185,14 @@ function NearbyStopsMap({
     <div className={fullHeight ? styles.mapWrapperFull : styles.mapWrapper}>
       <MapContainer
         center={initialCenter}
-        zoom={15}
+        zoom={zoom}
         style={{ height: "100%", width: "100%" }}
         attributionControl={false}
       >
         {/* Top right, since the stops sheet covers the bottom edge */}
         <AttributionControl position="topright" />
         <MapMoveTracker onMapMove={onMapMove} />
-        <FollowLocation location={userLocation} getInset={getSheetInset} followingRef={followingRef} />
+        <FollowLocation location={userLocation} getInset={getSheetInset} followingRef={followingRef} minZoom={zoom} />
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -255,6 +257,7 @@ function NearbyStopsMap({
           location={userLocation}
           getInset={getSheetInset}
           followingRef={followingRef}
+          minZoom={zoom}
         />
       </MapContainer>
 
