@@ -1148,6 +1148,7 @@ function App() {
               mapCenter={mapCenter}
               onMapMove={setMapCenter}
               fullHeight
+              zoom={16}
               searchRadius={settings.searchRadius}
             />
           )}

@@ -52,7 +52,8 @@
       // Keep the centre, zoom and tile URL in step with NearbyStopsMap.jsx.
       ;(function () {
         if (location.pathname.replace(/\/+$/, '') === '/admin') return
-        var lat = 21.3069, lng = -157.8583, z = 15
+        // Desktop/tablet (the map panel, 640px+) opens one level closer in.
+        var lat = 21.3069, lng = -157.8583, z = matchMedia('(min-width: 640px)').matches ? 16 : 15
         try {
           var saved = JSON.parse(localStorage.getItem('dabus-last-location'))
           if (saved && isFinite(saved.lat) && isFinite(saved.lng)) { lat = saved.lat; lng = saved.lng }
